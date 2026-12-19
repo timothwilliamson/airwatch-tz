@@ -719,3 +719,110 @@ body {
     height: 130px;
   }
 }
+
+.station-chart {
+  padding: 22px;
+  margin-bottom: 24px;
+  min-width: 0;
+}
+
+.station-chart-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.station-chart-heading h3 {
+  margin: 0 0 6px;
+}
+
+.station-chart-heading p,
+.chart-note {
+  color: #64748b;
+  font-size: 0.82rem;
+  margin: 0;
+}
+
+.chart-range-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.chart-range-buttons button {
+  border: 1px solid rgba(100, 116, 139, 0.3);
+  background: transparent;
+  color: inherit;
+  padding: 7px 11px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.78rem;
+}
+
+.chart-range-buttons button.active {
+  background: #2563eb;
+  color: white;
+  border-color: #2563eb;
+}
+
+.station-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-bottom: 12px;
+  font-size: 0.83rem;
+}
+
+.station-chart-legend span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.station-chart-legend i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.station-chart-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.station-chart-scroll svg {
+  display: block;
+  width: 100%;
+  min-width: 500px;
+  height: auto;
+}
+
+.chart-message {
+  padding: 28px 12px;
+  text-align: center;
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+.chart-error {
+  color: #dc2626;
+}
+
+.chart-note {
+  margin-top: 12px;
+  line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+  .station-chart {
+    padding: 15px;
+  }
+
+  .station-chart-heading {
+    flex-direction: column;
+  }
+}
