@@ -115,11 +115,12 @@ function App() {
           <p className="eyebrow">TANZANIA AIR QUALITY MONITORING</p>
 
           <h1>Understand the air<br />around you.</h1>
-
+          <center>
           <p>
             Explore air pollution information and discover
             what it means for your environment and health.
-          </p>
+          </p>                   
+          </center>
         </section>
 
         <section className="overview" id="overview">
@@ -232,6 +233,7 @@ function App() {
           <MapView
             airQuality={airQuality}
             loading={loading}
+            openaqStations={openaqStations}
           />
 
           <div className="map-legend">
