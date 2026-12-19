@@ -17,6 +17,25 @@ export default async function handler(req, res) {
     Accept: 'application/json'
   }
 
+  // Convert OpenAQ parameter names into consistent keys.
+  function getParameterKey(parameter) {
+    const name = String(parameter || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '')
+
+    const parameterMap = {
+      pm25: 'pm25',
+      pm10: 'pm10',
+      pm1: 'pm1',
+      temperature: 'temperature',
+      relativehumidity: 'humidity',
+      humidity: 'humidity',
+      um003: 'um003'
+    }
+
+    return parameterMap[name] || name || 'unknown'
+  }
+
   try {
     const locationsResponse = await fetch(
       'https://api.openaq.org/v3/locations?iso=TZ&limit=100&page=1',
@@ -24,7 +43,9 @@ export default async function handler(req, res) {
     )
 
     if (!locationsResponse.ok) {
-      throw new Error(`OpenAQ locations error: ${locationsResponse.status}`)
+      throw new Error(
+        `OpenAQ locations error: ${locationsResponse.status}`
+      )
     }
 
     const locationsData = await locationsResponse.json()
@@ -49,13 +70,60 @@ export default async function handler(req, res) {
               (item) => item.id === reading.sensorsId
             )
 
+            const parameter =
+              sensor?.parameter?.name ?? 'Unknown'
+
+            // UTC is preferred for calculating the age.
+            const timestamp =
+              reading.datetime?.utc ??
+              reading.datetime?.local ??
+              null
+
+            const parsedTime = timestamp
+              ? Date.parse(timestamp)
+              : NaN
+
+            const ageHours = Number.isFinite(parsedTime)
+              ? Math.max(0, (Date.now() - parsedTime) / 3600000)
+              : null
+
             return {
-              parameter: sensor?.parameter?.name ?? 'Unknown',
+              parameter,
+              parameterKey: getParameterKey(parameter),
               value: reading.value,
               unit: sensor?.parameter?.units ?? '',
-              time: reading.datetime?.local ?? reading.datetime?.utc,
+              time:
+                reading.datetime?.local ??
+                reading.datetime?.utc ??
+                'Time unavailable',
+              timestamp,
+              ageHours:
+                ageHours === null
+                  ? null
+                  : Math.round(ageHours * 10) / 10,
+              isStale: ageHours === null || ageHours > 24,
               latitude: reading.coordinates?.latitude,
               longitude: reading.coordinates?.longitude
+            }
+          })
+
+          // Keep the newest reading for each parameter.
+          const latestMeasurements = {}
+
+          measurements.forEach((measurement) => {
+            const key = measurement.parameterKey
+            const existing = latestMeasurements[key]
+
+            const newTime = measurement.timestamp
+              ? Date.parse(measurement.timestamp)
+              : 0
+
+            const oldTime = existing?.timestamp
+              ? Date.parse(existing.timestamp)
+              : 0
+
+            if (!existing || newTime > oldTime) {
+              latestMeasurements[key] = measurement
             }
           })
 
@@ -65,22 +133,29 @@ export default async function handler(req, res) {
             locality: location.locality,
             latitude: location.coordinates?.latitude,
             longitude: location.coordinates?.longitude,
-            measurements
+            measurements,
+            latestMeasurements
           }
-        } catch {
+        } catch (error) {
+          console.error(
+            `Station ${location.id} error:`,
+            error.message
+          )
           return null
         }
       })
     )
 
-    res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=60')
+    res.setHeader(
+      'Cache-Control',
+      's-maxage=300, stale-while-revalidate=60'
+    )
 
     return res.status(200).json({
       source: 'OpenAQ',
       country: 'Tanzania',
       stations: stations.filter(Boolean)
     })
-
   } catch (error) {
     console.error('OpenAQ error:', error.message)
 
