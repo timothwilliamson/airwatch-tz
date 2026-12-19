@@ -1,3 +1,4 @@
+import { createClient } from '@supabase/supabase-js'
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -5,6 +6,8 @@ export default async function handler(req, res) {
   }
 
   const apiKey = process.env.OPENAQ_API_KEY
+  const supabaseUrl = process.env.SUPABASE_URL
+  const supabaseKey = process.env.SUPABASE_SECRET_KEY
 
   if (!apiKey) {
     return res.status(500).json({
@@ -12,12 +15,24 @@ export default async function handler(req, res) {
     })
   }
 
+  if (!supabaseUrl || !supabaseKey) {
+    return res.status(500).json({
+      error: 'Supabase environment variables are not configured.'
+    })
+  }
+
+  const supabase = createClient(supabaseUrl, supabaseKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false
+    }
+  })
+
   const headers = {
     'X-API-Key': apiKey,
     Accept: 'application/json'
   }
 
-  // Convert OpenAQ parameter names into consistent keys.
   function getParameterKey(parameter) {
     const name = String(parameter || '')
       .toLowerCase()
@@ -73,7 +88,6 @@ export default async function handler(req, res) {
             const parameter =
               sensor?.parameter?.name ?? 'Unknown'
 
-            // UTC is preferred for calculating the age.
             const timestamp =
               reading.datetime?.utc ??
               reading.datetime?.local ??
@@ -107,7 +121,6 @@ export default async function handler(req, res) {
             }
           })
 
-          // Keep the newest reading for each parameter.
           const latestMeasurements = {}
 
           measurements.forEach((measurement) => {
@@ -146,15 +159,56 @@ export default async function handler(req, res) {
       })
     )
 
-    res.setHeader(
-      'Cache-Control',
-      's-maxage=300, stale-while-revalidate=60'
-    )
+    const validStations = stations.filter(Boolean)
+
+    // Prepare genuine PM2.5 readings for historical storage.
+    const historyRows = validStations
+      .map((station) => {
+        const reading = station.latestMeasurements?.pm25
+
+        if (
+          !reading ||
+          !Number.isFinite(Number(reading.value)) ||
+          !reading.timestamp ||
+          reading.isStale
+        ) {
+          return null
+        }
+
+        return {
+          station_id: station.id,
+          station_name: station.name,
+          parameter: 'pm25',
+          value: Number(reading.value),
+          unit: reading.unit || 'µg/m³',
+          recorded_at: reading.timestamp
+        }
+      })
+      .filter(Boolean)
+
+    // Save readings. Repeated API calls won't create duplicates.
+    if (historyRows.length > 0) {
+      const { error: saveError } = await supabase
+        .from('air_quality_history')
+        .upsert(historyRows, {
+          onConflict: 'station_id,parameter,recorded_at'
+        })
+
+      if (saveError) {
+        console.error('Supabase save error:', saveError.message)
+      } else {
+        console.log(
+          `Saved ${historyRows.length} PM2.5 station readings.`
+        )
+      }
+    }
+
+    res.setHeader('Cache-Control', 'no-store')
 
     return res.status(200).json({
       source: 'OpenAQ',
       country: 'Tanzania',
-      stations: stations.filter(Boolean)
+      stations: validStations
     })
   } catch (error) {
     console.error('OpenAQ error:', error.message)
