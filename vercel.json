@@ -1,8 +1,9 @@
 {
-  "crons": [
-    {
+  "schedules": {
+    "airwatch-hourly": {
       "path": "/api/openaq",
-      "schedule": "0 * * * *"
+      "schedule": "0 * * * *",
+      "requestMethod": "GET"
     }
-  ]
+  }
 }
