@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/openaq",
+      "schedule": "0 * * * *"
+    }
+  ]
+}
