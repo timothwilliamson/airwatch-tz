@@ -488,3 +488,27 @@ body {
 .reading-time strong {
   color: #16834a;
 }
+
+.openaq-section {
+  margin: 35px 0;
+}
+
+.openaq-section > p {
+  color: #64748b;
+  margin: 10px 0 20px;
+}
+
+.station-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 16px;
+}
+
+.station-grid .stat-card h3 {
+  margin-bottom: 8px;
+}
+
+.station-grid .stat-card p {
+  margin-top: 14px;
+  line-height: 1.6;
+}
