@@ -5,6 +5,65 @@ import './App.css'
 import MapView from './MapView'
 import locations from './locations'
 import TrendChart from './TrendChart'
+import StationChart from './StationChart'
+
+const stationParameters = [
+  { key: 'pm25', label: 'PM2.5' },
+  { key: 'pm10', label: 'PM10' },
+  { key: 'pm1', label: 'PM1' },
+  { key: 'temperature', label: 'Temperature' },
+  { key: 'humidity', label: 'Humidity' }
+]
+
+function getStationReading(station, key) {
+  return (
+    station.latestMeasurements?.[key] ??
+    station.measurements?.find(
+      (item) => item.parameterKey === key
+    ) ??
+    null
+  )
+}
+
+function StationReading({ measurement, label }) {
+  if (!measurement) {
+    return (
+      <div className="station-reading">
+        <span>{label}</span>
+        <strong>--</strong>
+        <small>Unavailable</small>
+      </div>
+    )
+  }
+
+  return (
+    <div className="station-reading">
+      <span>{label}</span>
+      <strong>
+        {measurement.value} {measurement.unit}
+      </strong>
+      <small>
+        {measurement.time || 'Time unavailable'}
+      </small>
+
+      <span
+        className={`freshness ${
+          measurement.isStale
+            ? 'older'
+            : measurement.ageHours == null
+              ? 'unknown'
+              : 'fresh'
+        }`}
+      >
+        {measurement.isStale
+          ? 'Older reading'
+          : measurement.ageHours == null
+            ? 'Time unavailable'
+            : 'Fresh'}
+      </span>
+    </div>
+  )
+}
 
 function App() {
   const [airQuality, setAirQuality] = useState({})
@@ -68,7 +127,8 @@ function App() {
       setLoading(false)
     }
   }, [])
-  const fetchOpenAQ = async () => {
+
+  const fetchOpenAQ = useCallback(async () => {
     setOpenaqLoading(true)
 
     try {
@@ -86,11 +146,17 @@ function App() {
     } finally {
       setOpenaqLoading(false)
     }
+  }, [])
+
+  const refreshAll = () => {
+    fetchData()
+    fetchOpenAQ()
   }
+
   useEffect(() => {
     fetchData()
     fetchOpenAQ()
-  }, [fetchData])
+  }, [fetchData, fetchOpenAQ])
 
   const reading = airQuality[selectedCity]
   const airStatus = classifyPM25(reading?.pm25)
@@ -115,11 +181,12 @@ function App() {
           <p className="eyebrow">TANZANIA AIR QUALITY MONITORING</p>
 
           <h1>Understand the air<br />around you.</h1>
+
           <center>
-          <p>
-            Explore air pollution information and discover
-            what it means for your environment and health.
-          </p>                   
+            <p>
+              Explore air pollution information and discover
+              what it means for your environment and health.
+            </p>
           </center>
         </section>
 
@@ -140,10 +207,10 @@ function App() {
 
             <button
               className="refresh-button"
-              onClick={fetchData}
-              disabled={loading}
+              onClick={refreshAll}
+              disabled={loading || openaqLoading}
             >
-              {loading ? 'Updating...' : 'Refresh data'}
+              {loading || openaqLoading ? 'Updating...' : 'Refresh data'}
             </button>
           </div>
 
@@ -244,6 +311,12 @@ function App() {
             <span><i style={{ background: '#dc2626' }}></i> Very High</span>
             <span><i style={{ background: '#64748b' }}></i> Unavailable</span>
           </div>
+
+          <p className="map-source-legend">
+            ○ Modelled city estimate
+            {' · '}
+            📍 Actual monitoring station
+          </p>
         </section>
 
         <section className="openaq-section">
@@ -260,30 +333,76 @@ function App() {
           ) : openaqStations.length === 0 ? (
             <p>No monitoring station measurements are currently available.</p>
           ) : (
-            <div className="station-grid">
-              {openaqStations.map((station) => (
-                <article className="stat-card" key={station.id}>
-                  <h3>{station.name}</h3>
-                  <small>{station.locality || 'Tanzania'}</small>
+            <>
+              <StationChart
+                stations={openaqStations}
+                loading={openaqLoading}
+              />
 
-                  {station.measurements.length === 0 ? (
-                    <p>No recent measurements.</p>
-                  ) : (
-                    station.measurements.map((measurement, index) => (
-                      <p key={`${measurement.parameter}-${index}`}>
-                        <strong>{measurement.parameter.toUpperCase()}:</strong>{' '}
-                        {measurement.value} {measurement.unit}
-                        <br />
-                        <small>{measurement.time || 'Time unavailable'}</small>
-                      </p>
-                    ))
-                  )}
-                </article>
-              ))}
+
+            <div className="station-grid">
+              {openaqStations.map((station) => {
+                const pm25 = getStationReading(station, 'pm25')
+                const status = classifyPM25(pm25?.value)
+
+                return (
+                  <article className="stat-card station-card" key={station.id}>
+                    <div className="station-heading">
+                      <div>
+                        <h3>{station.name}</h3>
+                        <small>{station.locality || 'Tanzania'}</small>
+                      </div>
+                        
+                      <span
+                        className="quality-badge"
+                        style={{
+                          backgroundColor: `${status.color}18`,
+                          color: status.color
+                        }}
+                      >
+                        {pm25 ? status.label : 'Unavailable'}
+                      </span>
+                    </div>
+
+                    <div className="station-readings">
+                      {stationParameters.map((parameter) => (
+                        <StationReading
+                          key={parameter.key}
+                          label={parameter.label}
+                          measurement={getStationReading(
+                            station,
+                            parameter.key
+                          )}
+                        />
+                      ))}
+                    </div>
+
+                    {getStationReading(station, 'um003') && (
+                      <div className="station-extra">
+                        <span>Particle count (UM003)</span>
+                        <strong>
+                          {getStationReading(station, 'um003').value}{' '}
+                          {getStationReading(station, 'um003').unit}
+                        </strong>
+                      </div>
+                    )}
+
+                    <div className="station-footer">
+                      <span>Source: OpenAQ</span>
+                      <span>
+                        {Number.isFinite(station.latitude) &&
+                        Number.isFinite(station.longitude)
+                          ? `${station.latitude.toFixed(3)}, ${station.longitude.toFixed(3)}`
+                          : 'Location unavailable'}
+                      </span>
+                    </div>
+                  </article>
+                )
+              })}
             </div>
+            </>
           )}
         </section>
-
 
         <section className="about-section" id="about">
           <h2>About AirWatch TZ</h2>
