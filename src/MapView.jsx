@@ -1,7 +1,5 @@
 
 import { useEffect, useState } from 'react'
-
-
 import {
   MapContainer,
   TileLayer,
@@ -11,57 +9,43 @@ import {
   useMap
 } from 'react-leaflet'
 
-import L, { divIcon } from 'leaflet'
+import { divIcon } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 
 import locations from './locations'
 import { classifyPM25 } from './airQuality'
+import translations from './translations'
 
-// Five main cities visible when the map is zoomed out
-const majorCities = [
-  'Dar es Salaam',
-  'Dodoma',
-  'Arusha',
-  'Mwanza',
-  'Mbeya'
-]
-
-// Controls regional marker visibility based on zoom
-function RegionalMarkers({ airQuality, loading }) {
+function RegionalMarkers({ airQuality, loading, t }) {
   const map = useMap()
   const [zoom, setZoom] = useState(map.getZoom())
 
   useEffect(() => {
-    const updateZoom = () => {
-      setZoom(map.getZoom())
-    }
-
+    const updateZoom = () => setZoom(map.getZoom())
     map.on('zoomend', updateZoom)
-
-    return () => {
-      map.off('zoomend', updateZoom)
-    }
+    return () => map.off('zoomend', updateZoom)
   }, [map])
 
-  return locations.map((location) => {
-    const isMajor = majorCities.includes(location.name)
+  const majorCities = [
+    'Dar es Salaam',
+    'Dodoma',
+    'Arusha',
+    'Mwanza',
+    'Mbeya'
+  ]
 
-    // Hide smaller regions until the user zooms in
-    if (zoom < 7 && !isMajor) {
-      return null
-    }
+  return locations.map(location => {
+    if (zoom < 7 && !majorCities.includes(location.name)) return null
 
     const reading = airQuality[location.name]
     const status = classifyPM25(reading?.pm25)
-
-    // Smaller markers at the first reveal level
-    const radius = zoom >= 8 ? 8 : 6
+    const statusLabel = translateStatus(status.label, t)
 
     return (
       <CircleMarker
         key={`model-${location.name}`}
         center={location.position}
-        radius={radius}
+        radius={zoom >= 8 ? 8 : 6}
         pathOptions={{
           color: '#ffffff',
           fillColor: status.color,
@@ -72,18 +56,17 @@ function RegionalMarkers({ airQuality, loading }) {
         <Popup>
           <strong>{location.name}</strong>
           <br />
-
           {loading ? (
-            'Loading air-quality data...'
+            t('loadingAir')
           ) : (
             <>
-              PM2.5: {reading?.pm25 ?? 'Unavailable'} μg/m³
+              PM2.5: {reading?.pm25 ?? t('unavailable')} μg/m³
               <br />
-              PM10: {reading?.pm10 ?? 'Unavailable'} μg/m³
+              PM10: {reading?.pm10 ?? t('unavailable')} μg/m³
               <br />
-              Status: <strong>{status.label}</strong>
+              {t('status')} <strong>{statusLabel}</strong>
               <br />
-              <small>Open-Meteo modelled estimate</small>
+              <small>{t('modelEstimate')}</small>
             </>
           )}
         </Popup>
@@ -92,9 +75,18 @@ function RegionalMarkers({ airQuality, loading }) {
   })
 }
 
+function translateStatus(label, t) {
+  const normalized = String(label || '').toLowerCase()
 
+  if (normalized.includes('very') || normalized.includes('severe')) return t('veryHigh')
+  if (normalized.includes('moderate')) return t('moderate')
+  if (normalized.includes('high') || normalized.includes('poor')) return t('high')
+  if (normalized.includes('low') || normalized.includes('good')) return t('low')
 
-function MapLegend() {
+  return label
+}
+
+function MapLegend({ t }) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -102,54 +94,39 @@ function MapLegend() {
       {open && (
         <div className="airwatch-guide-panel">
           <div className="airwatch-guide-header">
-            <strong>Understanding the Map</strong>
-            <button
-              onClick={() => setOpen(false)}
-              aria-label="Close map guide"
-            >
+            <strong>{t('understandingMap')}</strong>
+            <button onClick={() => setOpen(false)} aria-label={t('closeGuide')}>
               ✕
             </button>
           </div>
 
-          <p className="guide-subtitle">Air quality levels · PM2.5</p>
+          <p className="guide-subtitle">{t('levels')}</p>
 
-          <div className="guide-level">
-            <span style={{ background: '#16834a' }} />
-            <div><strong>Low</strong><small>Lower pollution level</small></div>
-          </div>
-
-          <div className="guide-level">
-            <span style={{ background: '#2563eb' }} />
-            <div><strong>Moderate</strong><small>Some pollution present</small></div>
-          </div>
-
-          <div className="guide-level">
-            <span style={{ background: '#ea580c' }} />
-            <div><strong>High</strong><small>Increased pollution</small></div>
-          </div>
-
-          <div className="guide-level">
-            <span style={{ background: '#dc2626' }} />
-            <div><strong>Very High</strong><small>Higher pollution level</small></div>
-          </div>
-
-          <div className="guide-level">
-            <span style={{ background: '#64748b' }} />
-            <div><strong>Unavailable</strong><small>No current estimate</small></div>
-          </div>
+          {[
+            ['#16834a', 'low', 'lowDescription'],
+            ['#2563eb', 'moderate', 'moderateDescription'],
+            ['#ea580c', 'high', 'highDescription'],
+            ['#dc2626', 'veryHigh', 'veryHighDescription'],
+            ['#64748b', 'unavailable', 'unavailable']
+          ].map(([color, title, description]) => (
+            <div className="guide-level" key={title}>
+              <span style={{ background: color }} />
+              <div>
+                <strong>{t(title)}</strong>
+                <small>{t(description)}</small>
+              </div>
+            </div>
+          ))}
 
           <div className="guide-divider" />
 
-          <strong className="guide-data-title">Data sources</strong>
-          <p>🟢 Modelled regional estimate — Open-Meteo</p>
-          <p>📍 Actual monitoring station — OpenAQ</p>
+          <strong className="guide-data-title">{t('dataSources')}</strong>
+          <p>🟢 {t('modelledRegional')} — Open-Meteo</p>
+          <p>📍 {t('actualStation')} — OpenAQ</p>
 
           <div className="guide-divider" />
 
-          <small className="guide-note">
-            Zoom in to explore more regions. These are indicative project
-            categories, not an official AQI scale.
-          </small>
+          <small className="guide-note">{t('zoomNote')}</small>
         </div>
       )}
 
@@ -158,19 +135,20 @@ function MapLegend() {
         onClick={() => setOpen(!open)}
         aria-expanded={open}
       >
-        {open ? '✕ Close Guide' : 'ⓘ Map Guide'}
+        {open ? `✕ ${t('closeGuide')}` : `ⓘ ${t('mapGuide')}`}
       </button>
     </div>
   )
 }
 
-
-
 function MapView({
   airQuality = {},
   openaqStations = [],
-  loading = false
+  loading = false,
+  language = 'en'
 }) {
+  const t = key => translations[language]?.[key] ?? translations.en[key] ?? key
+
   function createStationIcon(color) {
     return divIcon({
       className: 'openaq-map-marker',
@@ -202,31 +180,26 @@ function MapView({
         attribution='&copy; OpenStreetMap contributors'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      <MapLegend />
 
-      {/* Open-Meteo modelled regional estimates */}
+      <MapLegend t={t} />
+
       <RegionalMarkers
         airQuality={airQuality}
         loading={loading}
+        t={t}
       />
 
-      {/* OpenAQ actual monitoring stations */}
-      {openaqStations.map((station) => {
+      {openaqStations.map(station => {
         const latitude = station.latitude
         const longitude = station.longitude
 
-        if (
-          !Number.isFinite(latitude) ||
-          !Number.isFinite(longitude)
-        ) {
+        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
           return null
         }
 
         const pm25 =
           station.latestMeasurements?.pm25 ??
-          station.measurements?.find(
-            (item) => item.parameterKey === 'pm25'
-          )
+          station.measurements?.find(item => item.parameterKey === 'pm25')
 
         const status = classifyPM25(pm25?.value)
 
@@ -239,35 +212,28 @@ function MapView({
             <Popup>
               <strong>{station.name}</strong>
               <br />
-              <small>Actual monitoring station · OpenAQ</small>
+              <small>{t('stationOpenAQ')}</small>
               <br />
               <br />
 
-              PM2.5:{' '}
-              {pm25
-                ? `${pm25.value} ${pm25.unit}`
-                : 'Unavailable'}
+              PM2.5: {pm25 ? `${pm25.value} ${pm25.unit}` : t('unavailable')}
               <br />
 
-              Status: <strong>{status.label}</strong>
+              {t('status')} <strong>{translateStatus(status.label, t)}</strong>
               <br />
 
               {pm25?.time && (
                 <>
-                  <small>Recorded: {pm25.time}</small>
+                  <small>{t('recorded')} {pm25.time}</small>
                   <br />
                 </>
               )}
 
               {pm25?.isStale && (
-                <strong>
-                  Warning: This reading is older than 24 hours.
-                </strong>
+                <strong>{t('staleWarning')}</strong>
               )}
 
-              {!pm25 && (
-                <small>No PM2.5 measurement available.</small>
-              )}
+              {!pm25 && <small>{t('noPM25')}</small>}
             </Popup>
           </Marker>
         )

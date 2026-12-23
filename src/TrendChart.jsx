@@ -1,7 +1,10 @@
 
 import { classifyPM25 } from './airQuality'
+import translations from './translations'
 
-function TrendChart({ data = [] }) {
+function TrendChart({ data = [], language = 'en' }) {
+  const t = key => translations[language]?.[key] ?? translations.en[key] ?? key
+
   const values = data
     .map(item => item.pm25)
     .filter(value => value != null && Number.isFinite(Number(value)))
@@ -10,8 +13,8 @@ function TrendChart({ data = [] }) {
   if (data.length === 0 || values.length === 0) {
     return (
       <section className="trend-section">
-        <h2>24-hour PM2.5 trend</h2>
-        <p>Hourly forecast is unavailable.</p>
+        <h2>{t('trendTitle')}</h2>
+        <p>{t('forecastUnavailable')}</p>
       </section>
     )
   }
@@ -30,8 +33,8 @@ function TrendChart({ data = [] }) {
     <section className="trend-section">
       <div className="trend-heading">
         <div>
-          <h2>24-hour PM2.5 trend</h2>
-          <p>Hourly forecast · μg/m³</p>
+          <h2>{t('trendTitle')}</h2>
+          <p>{t('hourlyForecast')} · μg/m³</p>
         </div>
       </div>
 
@@ -53,9 +56,7 @@ function TrendChart({ data = [] }) {
             {data.map((item, index) => {
               const value = item.pm25
               const valid = value != null && Number.isFinite(Number(value))
-              const height = valid
-                ? (Number(value) / maximum) * 100
-                : 0
+              const height = valid ? (Number(value) / maximum) * 100 : 0
 
               return (
                 <div className="chart-column" key={item.time}>
@@ -67,13 +68,11 @@ function TrendChart({ data = [] }) {
                         ? classifyPM25(value).color
                         : '#cbd5e1'
                     }}
-                    title={valid ? `${value} μg/m³` : 'Unavailable'}
+                    title={valid ? `${value} μg/m³` : t('unavailable')}
                   />
 
                   <small>
-                    {index % 3 === 0
-                      ? item.time.slice(11, 16)
-                      : ''}
+                    {index % 3 === 0 ? item.time.slice(11, 16) : ''}
                   </small>
                 </div>
               )
