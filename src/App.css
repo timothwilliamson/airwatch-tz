@@ -826,3 +826,132 @@ body {
     flex-direction: column;
   }
 }
+
+
+.airwatch-guide {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.airwatch-guide-button {
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #1f2937;
+  padding: 9px 13px;
+  border-radius: 9px;
+  font-weight: 600;
+  font-size: 12px;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+
+.airwatch-guide-panel {
+  width: min(280px, calc(100vw - 40px));
+  max-height: min(390px, 55vh);
+  overflow-y: auto;
+  background: white;
+  color: #1f2937;
+  border-radius: 12px;
+  padding: 14px;
+  box-shadow: 0 4px 18px rgba(0,0,0,0.25);
+  animation: guide-rise 0.22s ease-out;
+  font-size: 12px;
+}
+
+.airwatch-guide-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+
+.airwatch-guide-header button {
+  border: 0;
+  background: #f1f5f9;
+  border-radius: 6px;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+
+.guide-subtitle,
+.guide-note {
+  color: #64748b;
+}
+
+.guide-level {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 9px 0;
+}
+
+.guide-level > span {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.guide-level div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.guide-level small {
+  color: #64748b;
+}
+
+.guide-divider {
+  border-top: 1px solid #e5e7eb;
+  margin: 11px 0;
+}
+
+.guide-data-title {
+  display: block;
+  margin-bottom: 7px;
+}
+
+.airwatch-guide {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.airwatch-guide > * {
+  pointer-events: auto;
+}
+
+.airwatch-guide-panel p {
+  margin: 6px 0;
+}
+
+@keyframes guide-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .airwatch-guide-panel {
+    max-height: 45vh;
+    width: min(260px, calc(100vw - 32px));
+  }
+}
+

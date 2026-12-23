@@ -326,20 +326,6 @@ function App() {
             openaqStations={openaqStations}
           />
 
-          <div className="map-legend">
-            <strong>PM2.5 levels</strong>
-            <span><i style={{ background: '#16834a' }}></i> Low</span>
-            <span><i style={{ background: '#2563eb' }}></i> Moderate</span>
-            <span><i style={{ background: '#ea580c' }}></i> High</span>
-            <span><i style={{ background: '#dc2626' }}></i> Very High</span>
-            <span><i style={{ background: '#64748b' }}></i> Unavailable</span>
-          </div>
-
-          <p className="map-source-legend">
-            ○ Modelled regional estimate
-            {' · '}
-            📍 Actual monitoring station
-          </p>
         </section>
 
         <section className="openaq-section">
