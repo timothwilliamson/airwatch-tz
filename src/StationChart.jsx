@@ -1,6 +1,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabase'
+import translations from './translations'
 import './StationChart.css'
 
 const ranges = {
@@ -9,20 +10,15 @@ const ranges = {
   '30 Days': 24 * 30
 }
 
-function shortName(name) {
-  const lower = name.toLowerCase()
-
-  if (lower.includes('songwe')) return 'Songwe'
-  if (
-    lower.includes('dar es salaam') ||
-    lower.includes('morroco') ||
-    lower.includes('morocco')
-  ) return 'Dar es Salaam'
-
-  return name
+const rangeKeys = {
+  '24 Hours': 'hours24',
+  '7 Days': 'days7',
+  '30 Days': 'days30'
 }
 
-export default function StationChart() {
+export default function StationChart({ language = 'en' }) {
+  const t = key => translations[language]?.[key] ?? translations.en[key] ?? key
+
   const [readings, setReadings] = useState([])
   const [range, setRange] = useState('24 Hours')
   const [loading, setLoading] = useState(true)
@@ -66,28 +62,27 @@ export default function StationChart() {
     }
   }, [range])
 
-  
-const stations = useMemo(() => {
-  const names = [...new Set(
-    readings.map(reading => reading.station_name)
-  )]
+  const stations = useMemo(() => {
+    const names = [...new Set(
+      readings.map(reading => reading.station_name)
+    )]
 
-  return names.map(name => ({
-    name,
-    label: name,
-    points: readings
-      .filter(reading => reading.station_name === name)
-      .map(reading => ({
-        time: new Date(reading.recorded_at),
-        value: Number(reading.value)
-      }))
-      .filter(point =>
-        Number.isFinite(point.value) &&
-        !Number.isNaN(point.time.getTime())
-      )
-      .sort((a, b) => a.time - b.time)
-  }))
-}, [readings])
+    return names.map(name => ({
+      name,
+      label: name,
+      points: readings
+        .filter(reading => reading.station_name === name)
+        .map(reading => ({
+          time: new Date(reading.recorded_at),
+          value: Number(reading.value)
+        }))
+        .filter(point =>
+          Number.isFinite(point.value) &&
+          !Number.isNaN(point.time.getTime())
+        )
+        .sort((a, b) => a.time - b.time)
+    }))
+  }, [readings])
 
   const allPoints = stations.flatMap(s => s.points)
 
@@ -121,8 +116,8 @@ const stations = useMemo(() => {
     <section className="history-chart card">
       <div className="history-heading">
         <div>
-          <h2>Historical PM2.5 Comparison</h2>
-          <p>Actual monitoring station readings from Supabase</p>
+          <h2>{t('historyTitle')}</h2>
+          <p>{t('historyDescription')}</p>
         </div>
 
         <div className="history-filters">
@@ -132,35 +127,29 @@ const stations = useMemo(() => {
               className={range === option ? 'active' : ''}
               onClick={() => setRange(option)}
             >
-              {option}
+              {t(rangeKeys[option])}
             </button>
           ))}
         </div>
       </div>
 
       {loading ? (
-        <p className="history-message">Loading historical readings...</p>
+        <p className="history-message">{t('loadingHistory')}</p>
       ) : error ? (
         <p className="history-message history-error">
-          Could not load history: {error}
+          {t('couldNotLoad')} {error}
         </p>
       ) : readings.length === 0 ? (
-        <p className="history-message">
-          No readings found for this period. The chart will grow as
-          scheduled collections add historical data.
-        </p>
+        <p className="history-message">{t('noHistory')}</p>
       ) : stations.length === 0 ? (
-        <p className="history-message">
-          Readings exist, but no Dar es Salaam or Songwe station was found.
-          Check the station names in Supabase.
-        </p>
+        <p className="history-message">{t('noMatchingStation')}</p>
       ) : (
         <>
           <div className="history-chart-scroll">
             <svg
               viewBox={`0 0 ${width} ${height}`}
               role="img"
-              aria-label="Historical PM2.5 comparison chart"
+              aria-label={t('historyTitle')}
             >
               {[0, 1, 2, 3, 4].map(i => {
                 const value = (yMax / 4) * i
@@ -242,7 +231,9 @@ const stations = useMemo(() => {
                 fontSize="12"
                 fill="currentColor"
               >
-                {new Date(minTime).toLocaleDateString()}
+                {new Date(minTime).toLocaleDateString(
+                  language === 'sw' ? 'sw-TZ' : 'en-TZ'
+                )}
               </text>
 
               <text
@@ -252,7 +243,7 @@ const stations = useMemo(() => {
                 fill="currentColor"
                 textAnchor="end"
               >
-                Now
+                {t('now')}
               </text>
             </svg>
           </div>
@@ -269,8 +260,7 @@ const stations = useMemo(() => {
           </div>
 
           <p className="history-note">
-            {allPoints.length} recorded readings shown. Gaps indicate
-            periods without a new recorded measurement.
+            {allPoints.length} {t('readingsShown')}
           </p>
         </>
       )}
