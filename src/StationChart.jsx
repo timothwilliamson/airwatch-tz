@@ -66,28 +66,28 @@ export default function StationChart() {
     }
   }, [range])
 
-  const stations = useMemo(() => {
-    const names = [...new Set(readings.map(r => r.station_name))]
-    return names
-      .filter(name => {
-        const n = name.toLowerCase()
-        return n.includes('songwe') ||
-          n.includes('dar es salaam') ||
-          n.includes('morroco') ||
-          n.includes('morocco')
-      })
-      .map(name => ({
-        name,
-        label: shortName(name),
-        points: readings
-          .filter(r => r.station_name === name)
-          .map(r => ({
-            time: new Date(r.recorded_at),
-            value: Number(r.value)
-          }))
-          .filter(p => Number.isFinite(p.value))
+  
+const stations = useMemo(() => {
+  const names = [...new Set(
+    readings.map(reading => reading.station_name)
+  )]
+
+  return names.map(name => ({
+    name,
+    label: name,
+    points: readings
+      .filter(reading => reading.station_name === name)
+      .map(reading => ({
+        time: new Date(reading.recorded_at),
+        value: Number(reading.value)
       }))
-  }, [readings])
+      .filter(point =>
+        Number.isFinite(point.value) &&
+        !Number.isNaN(point.time.getTime())
+      )
+      .sort((a, b) => a.time - b.time)
+  }))
+}, [readings])
 
   const allPoints = stations.flatMap(s => s.points)
 

@@ -73,60 +73,83 @@ function App() {
   const [openaqStations, setOpenaqStations] = useState([])
   const [openaqLoading, setOpenaqLoading] = useState(true)
 
-  const fetchData = useCallback(async () => {
-    setLoading(true)
+  
+    const fetchData = useCallback(async () => {
+      setLoading(true)
 
-    try {
-      const results = await Promise.all(
-        locations.map(async (location) => {
-          try {
-            const [latitude, longitude] = location.position
+      try {
+        const params = new URLSearchParams({
+          latitude: locations
+            .map(location => location.position[0])
+            .join(','),
 
-            const params = new URLSearchParams({
-              latitude,
-              longitude,
-              current: 'pm2_5,pm10',
-              hourly: 'pm2_5,pm10',
-              forecast_days: '1',
-              timezone: 'Africa/Dar_es_Salaam'
-            })
+          longitude: locations
+            .map(location => location.position[1])
+            .join(','),
 
-            const response = await fetch(
-              `https://air-quality-api.open-meteo.com/v1/air-quality?${params}`
-            )
+          current: 'pm2_5,pm10',
+          hourly: 'pm2_5,pm10',
+          forecast_days: '1',
+          timezone: 'Africa/Dar_es_Salaam'
+        })
 
-            if (!response.ok) {
-              throw new Error('API request failed')
-            }
+        const response = await fetch(
+          `https://air-quality-api.open-meteo.com/v1/air-quality?${params}`
+        )
 
-            const data = await response.json()
+        if (!response.ok) {
+          throw new Error('Open-Meteo request failed')
+        }
 
-            return [
-              location.name,
-              {
-                pm25: data.current?.pm2_5 ?? null,
-                pm10: data.current?.pm10 ?? null,
-                time: data.current?.time ?? null,
-                hourly: (data.hourly?.time ?? [])
-                  .slice(0, 24)
-                  .map((time, index) => ({
-                    time,
-                    pm25: data.hourly.pm2_5?.[index] ?? null
-                  }))
-              }
-            ]
-          } catch {
+        const payload = await response.json()
+        const resultsData = Array.isArray(payload)
+          ? payload
+          : [payload]
+
+        const results = locations.map((location, index) => {
+          const data = resultsData[index]
+
+          if (!data?.current) {
             return [location.name, { error: true }]
           }
-        })
-      )
 
-      setAirQuality(Object.fromEntries(results))
-      setLastUpdated(new Date())
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+          return [
+            location.name,
+            {
+              pm25: data.current.pm2_5 ?? null,
+              pm10: data.current.pm10 ?? null,
+              time: data.current.time ?? null,
+
+              hourly: (data.hourly?.time ?? [])
+                .slice(0, 24)
+                .map((time, hourIndex) => ({
+                  time,
+                  pm25: data.hourly.pm2_5?.[hourIndex] ?? null
+                }))
+            }
+          ]
+        })
+
+        setAirQuality(Object.fromEntries(results))
+        setLastUpdated(new Date())
+
+      } catch (error) {
+        console.error('Regional air quality:', error)
+
+        setAirQuality(
+          Object.fromEntries(
+            locations.map(location => [
+              location.name,
+              { error: true }
+            ])
+          )
+        )
+
+      } finally {
+        setLoading(false)
+      }
+    }, [])
+
 
   const fetchOpenAQ = useCallback(async () => {
     setOpenaqLoading(true)
@@ -313,7 +336,7 @@ function App() {
           </div>
 
           <p className="map-source-legend">
-            ○ Modelled city estimate
+            ○ Modelled regional estimate
             {' · '}
             📍 Actual monitoring station
           </p>

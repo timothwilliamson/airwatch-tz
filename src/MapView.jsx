@@ -50,7 +50,7 @@ function MapView({
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
 
-      {/* Open-Meteo modelled city estimates */}
+      {/* Open-Meteo modelled regional estimates */}
       {locations.map((location) => {
         const reading = airQuality[location.name]
         const status = classifyPM25(reading?.pm25)
